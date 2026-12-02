@@ -1,0 +1,105 @@
+name: Load tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Profile to run at full length"
+        type: choice
+        options: [load, stress, spike, soak]
+        default: load
+
+env:
+  K6_NO_USAGE_REPORT: "true"
+
+jobs:
+  unit-and-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: grafana/setup-k6-action@v1
+      - run: npm test
+
+  profiles:
+    needs: unit-and-integration
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [smoke, load, stress, spike, contention]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: grafana/setup-k6-action@v1
+      - name: Start TicketHub
+        run: |
+          TEST_MODE=1 node app/server.js &
+          npx --yes wait-on --timeout 15000 http://localhost:3300/health
+      - name: k6 ${{ matrix.profile }} (shortened with SCALE)
+        run: k6 run -e PROFILE=${{ matrix.profile }} -e SCALE=0.2 -e THINK=0.3 -e RESET=1 k6/journey.js
+      - if: always()
+        run: cat reports/${{ matrix.profile }}-summary.md >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-${{ matrix.profile }}
+          path: reports/
+
+  regression-gate:
+    # Proves the baseline comparison works: the same stress test against a build with a planted bottleneck must be flagged.
+    needs: unit-and-integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: grafana/setup-k6-action@v1
+      - name: Baseline (healthy build)
+        run: |
+          TEST_MODE=1 PORT=3300 node app/server.js &
+          npx --yes wait-on --timeout 15000 http://localhost:3300/health
+          k6 run -q -e PROFILE=stress -e SCALE=0.2 -e THINK=0.2 -e OUT_DIR=reports/baseline k6/journey.js
+      - name: Candidate (planted lock bottleneck)
+        run: |
+          TEST_MODE=1 LOCK_BUG=1 PORT=3301 node app/server.js &
+          npx --yes wait-on --timeout 15000 http://localhost:3301/health
+          k6 run -q -e PROFILE=stress -e SCALE=0.2 -e THINK=0.2 -e BASE_URL=http://localhost:3301 -e OUT_DIR=reports/candidate k6/journey.js || true
+      - name: Compare (must report the regression)
+        run: |
+          set +e
+          node tools/compare.mjs reports/baseline/stress-summary.json reports/candidate/stress-summary.json --md reports/compare.md
+          code=$?
+          cat reports/compare.md >> "$GITHUB_STEP_SUMMARY"
+          test "$code" -eq 1 || { echo "expected compare to flag the planted regression"; exit 1; }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-regression-gate
+          path: reports/
+
+  full-run:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: grafana/setup-k6-action@v1
+      - run: |
+          TEST_MODE=1 node app/server.js &
+          npx --yes wait-on --timeout 15000 http://localhost:3300/health
+          k6 run -e PROFILE=${{ inputs.profile }} k6/journey.js
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-full-${{ inputs.profile }}
+          path: reports/

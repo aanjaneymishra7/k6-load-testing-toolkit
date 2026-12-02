@@ -1,0 +1,21 @@
+{
+  "name": "k6-load-testing-toolkit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "k6 load, stress, spike and soak tests with thresholds, custom reports and baseline comparison",
+  "author": "Aanjaney Mishra",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "app": "TEST_MODE=1 node app/server.js",
+    "test": "node --test \"test/*.test.js\"",
+    "smoke": "k6 run --no-usage-report -e PROFILE=smoke k6/journey.js",
+    "load": "k6 run --no-usage-report -e PROFILE=load k6/journey.js",
+    "stress": "k6 run --no-usage-report -e PROFILE=stress k6/journey.js",
+    "spike": "k6 run --no-usage-report -e PROFILE=spike k6/journey.js",
+    "soak": "k6 run --no-usage-report -e PROFILE=soak k6/journey.js",
+    "contention": "k6 run --no-usage-report -e PROFILE=contention k6/journey.js",
+    "compare": "node tools/compare.mjs"
+  }
+}
