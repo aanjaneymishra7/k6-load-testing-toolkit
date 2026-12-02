@@ -49,7 +49,7 @@ Defined in `k6/lib/profiles.js`. k6 exits with code 99 when any threshold is cro
 
 ## Reports
 
-`handleSummary` (`k6/lib/summary.js`) writes four files per run into `reports/` (or `OUT_DIR`):
+`handleSummary` (`k6/lib/summary.js`) writes four files per run into `reports/` (or `OUT_DIR`, which must already exist: k6 does not create folders):
 
 - `<profile>-summary.json`: a compact digest: totals, per-endpoint p90/p95/p99/max and request counts, every threshold with pass/fail;
 - `<profile>-junit.xml`: one test case per threshold, so CI shows which budget broke;

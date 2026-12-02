@@ -66,6 +66,7 @@ jobs:
         run: |
           TEST_MODE=1 PORT=3300 node app/server.js &
           for i in $(seq 1 30); do curl -sf http://localhost:3300/health >/dev/null && break; sleep 0.5; done; curl -sf http://localhost:3300/health
+          mkdir -p reports/baseline reports/candidate   # k6 writes report files but does not create folders
           k6 run -q -e PROFILE=stress -e SCALE=0.2 -e THINK=0.2 -e OUT_DIR=reports/baseline k6/journey.js
       - name: Candidate (planted lock bottleneck)
         run: |
