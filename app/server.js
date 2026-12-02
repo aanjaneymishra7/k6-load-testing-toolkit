@@ -84,7 +84,7 @@ async function book(event, seats, username) {
     event.sold = soldBefore + seats;            // write back a stale count
   } else {
     const ok = await withLock(LOCK_BUG ? "all" : `event:${event.id}`, async () => {
-      await (LOCK_BUG ? sleep(40) : dbDelay());
+      await (LOCK_BUG ? sleep(60) : dbDelay());
       if (event.sold + seats > event.capacity) return false;
       event.sold += seats;
       return true;

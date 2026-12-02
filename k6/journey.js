@@ -30,7 +30,8 @@ const dataIntegrity = new Rate("data_integrity");
 http.setResponseCallback(http.expectedStatuses({ min: 200, max: 399 }, 409));
 
 const json = { headers: { "content-type": "application/json" } };
-const think = (min, max) => THINK && sleep(THINK * (min + Math.random() * (max - min)));
+// no pauses in a contention run: a flash sale is everyone pressing "book" at the same moment
+const think = (min, max) => THINK && !__ENV.HOT_EVENT && sleep(THINK * (min + Math.random() * (max - min)));
 let token = null;  // one login per VU, reused across iterations like a real session
 
 export function setup() {

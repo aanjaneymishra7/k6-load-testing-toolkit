@@ -8,8 +8,8 @@ The system under test, **TicketHub** (`app/server.js`), ships with two bugs that
 
 | Planted bug | What a functional test sees | What the load test reports |
 |---|---|---|
-| `RACE_BUG=1`: booking reads the seat count, waits for the "database", writes it back with no lock | every single booking works | `contention` profile: **47 seats sold for a 40-seat event**, `data_integrity` threshold crossed, exit 99 |
-| `LOCK_BUG=1`: every booking, for every event, waits on one global lock | every single booking works | `stress` profile: `create_booking` p95 **1265 ms** (budget 1000 ms) while reads stay at 6 ms. The overall p95 is only 111 ms, so a single blended threshold would have passed. |
+| `RACE_BUG=1`: booking reads the seat count, waits for the "database", writes it back with no lock | every single booking works | `contention` profile: **hundreds of seats booked for a 40-seat event** (lost updates let the count go backwards), `data_integrity` threshold crossed, exit 99 |
+| `LOCK_BUG=1`: every booking, for every event, waits on one global lock | every single booking works | `stress` profile: `create_booking` p95 **about 8 s** (budget 1 s) while reads stay at about 6 ms. The overall p95 (1–2 s) stays under the 3 s overall limit, so a single blended threshold would have passed. |
 
 ## The journey
 
@@ -36,7 +36,7 @@ k6 run -e PROFILE=<name> [-e BASE_URL=...] [-e SCALE=0.2] [-e THINK=0.5] k6/jour
 | `stress` | **open model** (`ramping-arrival-rate`), 5 → 80 journeys/s in steps | Where does it break? The open model keeps sending even when the server slows down, so it cannot hide a bottleneck. Aborts early when p95 > 3 s. |
 | `spike` | 5 → 150 users in 10 s, hold, drop back | Does it survive a sudden burst (a sale opening) and recover? |
 | `soak` | 20 users for 30 min | Leaks and slow degradation |
-| `contention` | 40 users all booking the same 40-seat event | Correctness under concurrency |
+| `contention` | 40 users booking the same 40-seat event with no pauses, like a flash sale | Correctness under concurrency |
 
 `SCALE` multiplies every duration (CI uses `0.2`), and `THINK` multiplies the think time between steps (`0` means no pauses).
 

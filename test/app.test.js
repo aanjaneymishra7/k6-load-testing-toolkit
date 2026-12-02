@@ -79,5 +79,5 @@ test("LOCK_BUG build serialises bookings for different events", async () => {
   };
   const [clean, locked] = [await timeIt({}), await timeIt({ LOCK_BUG: "1" })];
   assert.ok(clean < 150, `clean build handled 10 bookings in ${clean} ms`);
-  assert.ok(locked >= 400, `LOCK_BUG build took ${locked} ms: 10 x 40 ms in a single queue`);
+  assert.ok(locked >= 550, `LOCK_BUG build took ${locked} ms: 10 x 60 ms in a single queue`);
 });
